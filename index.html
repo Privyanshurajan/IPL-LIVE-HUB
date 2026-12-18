@@ -1,0 +1,486 @@
+<title>IPL Live Hub</title>
+<meta name="claude:search" content="IPL cricket website with a live scoreboard, countdown to IPL 2027, points table, all ten teams and their players. The live match shown is a ball-by-ball demo until a real cricket data feed is connected. Similar to Cricbuzz or ESPNcricinfo match centre pages.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky nav, scoreboard hero beside countdown, then stacked sections: points table, team grid with squad drawer, season facts. */
+:root{
+  --bg:#f3f5fb; --surface:#ffffff; --ink:#0f1b3d; --muted:#55627f; --line:#d6dcec;
+  --accent:#d9480f; --accent-ink:#ffffff; --live:#d6283a; --gold:#a86a00; --good:#1a8f5a;
+  --navbg:rgba(243,245,251,.94); --shadow:0 6px 20px rgba(15,27,61,.09);
+  --bgimg:radial-gradient(ellipse 70% 40% at 10% -5%,rgba(47,107,255,.16),transparent 62%),radial-gradient(ellipse 55% 35% at 96% 0%,rgba(255,122,26,.16),transparent 62%);
+  --display:'Barlow Condensed','Arial Narrow',Impact,sans-serif; --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bgimg),var(--bg);background-attachment:fixed;color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
+.wrap{max-width:1080px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance;line-height:1.05}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--navbg);border-bottom:2px solid var(--accent);
+  display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap;padding:10px 0}
+nav b{font-family:var(--display);font-size:22px;text-transform:uppercase;letter-spacing:.03em;margin-right:auto}
+nav b i{font-style:normal;color:var(--accent)}
+nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:14px}
+nav a:hover,nav a:focus-visible{color:var(--ink)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding:24px 0}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px;min-width:0}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--live);animation:pulse 1.4s infinite}
+.paused .dot{animation:none;background:var(--muted)}
+@keyframes pulse{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.dot{animation:none}}
+.demo{font-size:12px;color:var(--gold);font-weight:600}
+.match-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.score .team{font-family:var(--display);font-size:30px;font-weight:700;text-transform:uppercase}
+.score .runs{font-family:var(--display);font-size:64px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.score .ov{color:var(--muted);font-variant-numeric:tabular-nums}
+.chase{margin:6px 0 14px;color:var(--muted)}
+.chase b{color:var(--ink)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:14px}
+.bar span{display:block;height:100%;background:var(--accent);width:0;transition:width .4s}
+.balls{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.balls small{color:var(--muted);margin-right:4px}
+.ball{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:13px;border:1px solid var(--line);background:var(--bg)}
+.ball.f{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.ball.s{background:var(--gold);color:#fff;border-color:var(--gold)}
+.ball.w{background:var(--live);color:#fff;border-color:var(--live)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.log{margin:12px 0 0;padding:0;list-style:none;max-height:150px;overflow:auto;font-size:14px;color:var(--muted)}
+.log li{padding:4px 0;border-bottom:1px dashed var(--line)}
+.log li b{color:var(--ink)}
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:4px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.count{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.count div{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:10px 4px;text-align:center}
+.count b{display:block;font-family:var(--display);font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+.count span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.side p{margin:6px 0;color:var(--muted)}
+section{padding:28px 0 8px}
+section>h2{font-size:36px;margin-bottom:6px;border-left:5px solid var(--accent);padding-left:12px}
+section>.sub{color:var(--muted);margin:0 0 16px;max-width:65ch}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.tbtn{display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 12px 12px 16px;border-left:6px solid var(--c);min-width:0}
+.tbtn strong{font-family:var(--display);font-size:26px;text-transform:uppercase;line-height:1}
+.tbtn span{font-size:13px;color:var(--muted);font-weight:400}
+.tbtn[aria-expanded="true"]{border-color:var(--c);background:var(--bg)}
+.squad{margin-top:12px;border-left:6px solid var(--c)}
+.squad ol{columns:2 200px;margin:10px 0 0;padding-left:22px}
+.squad li{padding:2px 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.facts div{padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.facts b{display:block;font-family:var(--display);font-size:40px;line-height:1}
+.facts span{color:var(--muted);font-size:13px}
+#lang{padding:4px 12px;font-size:13px;background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.score .runs{color:var(--gold)}
+#board.liveapi .demoonly{display:none!important}
+.liveline{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums}
+#liveScores{margin-bottom:6px}
+.crest{flex:none;display:inline-block;vertical-align:middle}
+.score .team,.tcell,.vs{display:inline-flex;align-items:center;gap:8px}
+.vs{flex-wrap:wrap}
+.hd{display:flex;align-items:center;gap:12px}
+.vsrow{display:flex!important;align-items:center;flex-wrap:wrap;gap:6px}
+.tbtn .crest{margin-bottom:6px}
+.card{box-shadow:var(--shadow)}
+#board{border-top:4px solid var(--live)}
+.tbtn,.fx{transition:transform .15s,box-shadow .15s}
+.tbtn:hover,.fx:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.ticker{display:flex;align-items:stretch;overflow:hidden;background:linear-gradient(90deg,#08102b,#14307a 60%,#1b44a8);color:#ffffff;border-bottom:3px solid #ff7a1a;border-radius:4px;margin-top:12px;font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+.tlabel{flex:none;display:flex;align-items:center;background:#ff7a1a;color:#08102b;font-family:var(--display);font-size:20px;font-weight:800;letter-spacing:.04em;padding:6px 28px 6px 16px;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.tmask{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}
+.ticker:hover .track{animation-play-state:paused}
+.track{display:flex;width:max-content;animation:scroll 55s linear infinite}
+.track span{padding:8px 20px;white-space:nowrap}
+.track span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#ffc83d;margin-right:20px;vertical-align:middle}
+@keyframes scroll{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.track{animation:none}.tmask{overflow-x:auto}}
+.intro{margin-top:12px;padding:26px 24px;border-radius:6px;background:radial-gradient(ellipse 50% 130% at 100% 0%,rgba(255,122,26,.50),transparent 62%),linear-gradient(120deg,#08102b,#14307a 65%,#1b44a8);color:#ffffff}
+.intro h1{font-size:clamp(52px,10vw,92px);font-weight:800;line-height:.92;color:#ffffff}
+.intro h1 em{font-style:normal;color:#ff8a2b}
+.intro p{margin:10px 0 0;color:#c3d0f5;max-width:58ch;font-size:16px}
+.wpt{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.wp{height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin-bottom:14px}
+.wpA{height:100%;width:50%;transition:width .5s,background .3s}
+.ovwrap{margin-top:14px}
+.ovchart{height:110px;display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;align-items:end;margin-top:6px}
+.oc{display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center}
+.ob{display:block;flex:none;width:100%;background:var(--accent);opacity:.55;border-radius:2px 2px 0 0;min-height:2px}
+.ob.cur{opacity:1}
+.oc small{height:16px;line-height:16px;font-size:10px;color:var(--muted)}
+.bar span{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.count b{color:var(--gold)}
+thead th{color:var(--accent)}
+.lbl{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+select,input[type=search]{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:9px 12px;width:100%;max-width:380px;margin-bottom:14px}
+select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.fx{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.fx b{font-family:var(--display);font-size:26px;text-transform:uppercase;line-height:1.05}
+.fx span{font-size:13px;color:var(--muted)}
+.fx .tba{color:var(--gold);font-weight:600;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.caps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.capname{font-family:var(--display);font-size:30px;font-weight:700;text-transform:uppercase;margin-top:6px;line-height:1.05}
+.capnum{font-family:var(--display);font-size:54px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.presults{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.presults span{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}
+.presults b{color:var(--accent)}
+.champs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:820px){.champs{grid-template-columns:minmax(0,1fr)}}
+.crow{display:grid;grid-template-columns:62px minmax(0,1fr) 22px;gap:8px;align-items:center;margin-bottom:8px;font-size:13px}
+.crow i{display:block;height:14px;border-radius:2px;background:var(--c)}
+.crow b{font-variant-numeric:tabular-nums;text-align:right}
+footer{padding:28px 0 36px;color:var(--muted);font-size:13px;max-width:70ch}
+</style>
+
+<div class="wrap">
+<nav>
+  <b>IPL <i>Live Hub</i></b>
+  <a href="#live" data-i="live">Live</a><a href="#points" data-i="points">Points table</a><a href="#fixtures" data-i="fix">Fixtures</a><a href="#stats" data-i="stats">Cap race</a><a href="#teams" data-i="teams">Teams &amp; players</a><a href="#champs" data-i="champs">Champions</a><button type="button" id="lang">हिंदी</button>
+</nav>
+
+<div class="ticker" role="marquee" aria-label="IPL 2027 highlights"><span class="tlabel">IPL 2027</span><div class="tmask"><div class="track" id="track"></div></div></div>
+
+<header class="intro">
+  <h1>IPL <em>2027</em></h1>
+  <p>Every ball, every team, every player. Live scores, points table and fixtures in one place.</p>
+</header>
+
+<div class="hero" id="live">
+  <div class="card" id="board">
+    <div class="match-head">
+      <span class="tag" id="status"><i class="dot"></i><span id="statusText">Live</span></span>
+      <span class="demo vs" id="vs">DEMO MATCH · Mumbai Indians v Royal Challengers Bengaluru</span>
+    </div>
+    <div class="score"><span class="team" id="batName"></span><span class="runs" id="runs">0/0</span><span class="ov" id="overs">0.0 ov</span></div>
+    <div class="chase" id="chase"></div>
+    <div class="bar"><span id="prog"></span></div>
+    <div class="wpt"><span id="wpAt"></span><span>Win chance</span><span id="wpBt"></span></div>
+    <div class="wp" id="wp"><div class="wpA" id="wpA"></div></div>
+    <div class="balls" id="balls"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Batter</th><th class="n">R</th><th class="n">B</th><th class="n">SR</th></tr></thead>
+      <tbody id="batters"></tbody>
+    </table></div>
+    <div class="scroll" style="margin-top:8px"><table>
+      <thead><tr><th>Bowler</th><th class="n">O</th><th class="n">R</th><th class="n">W</th><th class="n">Econ</th></tr></thead>
+      <tbody id="bowler"></tbody>
+    </table></div>
+    <div class="ovwrap"><span class="tag">Runs per over</span><div class="ovchart" id="ovchart"></div></div>
+    <ul class="log" id="log" aria-live="polite"></ul>
+    <div class="controls">
+      <button id="pause" class="primary" type="button">Pause</button>
+      <button id="restart" type="button">Restart demo</button>
+    </div>
+  </div>
+
+  <div class="card side">
+    <span class="tag">IPL 2027 · 20th season</span>
+    <h2 style="font-size:40px;margin:6px 0 4px">Opening match in</h2>
+    <div class="count" id="count"><div><b>--</b><span>Days</span></div><div><b>--</b><span>Hours</span></div><div><b>--</b><span>Min</span></div><div><b>--</b><span>Sec</span></div></div>
+    <p>Reported dates: <b style="color:var(--ink)">27 March to 30 May 2027</b>. The BCCI has not yet released the match-by-match schedule or venues.</p>
+    <p>When the season starts, this board switches from the demo to real match data.</p>
+  </div>
+</div>
+
+<section id="points">
+  <h2 data-i="points">Points table</h2>
+  <p class="sub">Every team starts on zero. Two points for a win, top four go to the playoffs. This table fills in once matches are played.</p>
+  <div class="card scroll" style="padding:6px 10px"><table id="pt"></table></div>
+</section>
+
+<section id="fixtures">
+  <h2 data-i="fix">Fixtures</h2>
+  <p class="sub">The BCCI has not released the 2027 schedule yet. Pick a team to see its sample home matches and stadium. Dates and times will be added when the schedule is out.</p>
+  <label for="fxTeam" class="lbl">Team</label>
+  <select id="fxTeam"></select>
+  <div class="fxgrid" id="fxList"></div>
+</section>
+
+<section id="stats">
+  <h2 data-i="stats">Cap race</h2>
+  <p class="sub">Leaders from the demo match, updated ball by ball. In the real season this becomes the Orange Cap (most runs) and Purple Cap (most wickets) race.</p>
+  <div class="caps">
+    <div class="card"><span class="tag" style="color:#e8710a">Orange Cap · top scorer</span><div class="capname" id="capBat">-</div><div class="capnum" id="capBatN">0</div></div>
+    <div class="card"><span class="tag" style="color:#8a4fd1">Purple Cap · most wickets</span><div class="capname" id="capBowl">-</div><div class="capnum" id="capBowlN">0</div></div>
+  </div>
+</section>
+
+<section id="teams">
+  <h2 data-i="teams">Teams &amp; players</h2>
+  <p class="sub">Ten franchises. Tap a team to see its players. These lists are a sample until the final 2027 squads are confirmed.</p>
+  <label for="psearch" class="lbl">Search a player</label>
+  <input id="psearch" type="search" placeholder="Type a player name, for example Kohli" autocomplete="off">
+  <div class="presults" id="presults" hidden></div>
+  <div class="teams" id="teamGrid"></div>
+  <div class="card squad" id="squad" hidden></div>
+</section>
+
+<section id="champs">
+  <h2 data-i="champs">Champions</h2>
+  <p class="sub">Every IPL winner since 2008, and how many titles each team has.</p>
+  <div class="champs">
+    <div class="card scroll" style="padding:6px 10px"><table id="chTable"></table></div>
+    <div class="card" id="chBars"></div>
+  </div>
+</section>
+
+<section id="facts">
+  <h2 data-i="facts">Season facts</h2>
+  <div class="facts">
+    <div><b>10</b><span>Franchises</span></div>
+    <div><b>74</b><span>Matches in a full season</span></div>
+    <div><b>14</b><span>League matches per team</span></div>
+    <div><b>25</b><span>Maximum players in a squad</span></div>
+    <div><b>RCB</b><span>Defending champions</span></div>
+    <div><b>4</b><span>Teams reach the playoffs</span></div>
+  </div>
+</section>
+
+<footer>
+  Scores come from a live cricket feed when it is connected. Otherwise this page plays a built-in demo match ball by ball. Squads are sample lists. Connect a cricket data provider to show real scores, squads and the points table.
+</footer>
+</div>
+
+<script>
+var TEAMS=[
+ {k:'CSK',n:'Chennai Super Kings',c:'#e0a800',p:['Ruturaj Gaikwad','Devon Conway','Shivam Dube','MS Dhoni','Rachin Ravindra','Dewald Brevis','Ayush Mhatre','Anshul Kamboj','Noor Ahmad','Khaleel Ahmed','Matheesha Pathirana']},
+ {k:'MI',n:'Mumbai Indians',c:'#3b82e0',p:['Rohit Sharma','Ryan Rickelton','Suryakumar Yadav','Tilak Varma','Hardik Pandya','Naman Dhir','Will Jacks','Mitchell Santner','Deepak Chahar','Trent Boult','Jasprit Bumrah']},
+ {k:'RCB',n:'Royal Challengers Bengaluru',c:'#c8102e',p:['Virat Kohli','Phil Salt','Rajat Patidar','Jitesh Sharma','Tim David','Krunal Pandya','Romario Shepherd','Bhuvneshwar Kumar','Josh Hazlewood','Yash Dayal','Suyash Sharma']},
+ {k:'KKR',n:'Kolkata Knight Riders',c:'#9a72e8',p:['Ajinkya Rahane','Sunil Narine','Rinku Singh','Andre Russell','Venkatesh Iyer','Angkrish Raghuvanshi','Ramandeep Singh','Harshit Rana','Vaibhav Arora','Anrich Nortje','Varun Chakravarthy']},
+ {k:'DC',n:'Delhi Capitals',c:'#3a86f0',p:['KL Rahul','Faf du Plessis','Karun Nair','Abhishek Porel','Tristan Stubbs','Axar Patel','Ashutosh Sharma','Mitchell Starc','Mukesh Kumar','T Natarajan','Kuldeep Yadav']},
+ {k:'PBKS',n:'Punjab Kings',c:'#d71920',p:['Priyansh Arya','Prabhsimran Singh','Shreyas Iyer','Nehal Wadhera','Shashank Singh','Marcus Stoinis','Azmatullah Omarzai','Marco Jansen','Lockie Ferguson','Arshdeep Singh','Yuzvendra Chahal']},
+ {k:'RR',n:'Rajasthan Royals',c:'#d6328a',p:['Yashasvi Jaiswal','Vaibhav Suryavanshi','Riyan Parag','Dhruv Jurel','Shimron Hetmyer','Nitish Rana','Wanindu Hasaranga','Jofra Archer','Sandeep Sharma','Tushar Deshpande','Maheesh Theekshana']},
+ {k:'SRH',n:'Sunrisers Hyderabad',c:'#ee6a1f',p:['Travis Head','Abhishek Sharma','Ishan Kishan','Heinrich Klaasen','Nitish Kumar Reddy','Aniket Verma','Pat Cummins','Harshal Patel','Mohammed Shami','Adam Zampa','Jaydev Unadkat']},
+ {k:'GT',n:'Gujarat Titans',c:'#7f9ddb',p:['Shubman Gill','Sai Sudharsan','Jos Buttler','Shahrukh Khan','Rahul Tewatia','Washington Sundar','Rashid Khan','Kagiso Rabada','Mohammed Siraj','Prasidh Krishna','Sai Kishore']},
+ {k:'LSG',n:'Lucknow Super Giants',c:'#0f9fd6',p:['Mitchell Marsh','Aiden Markram','Nicholas Pooran','Rishabh Pant','David Miller','Ayush Badoni','Abdul Samad','Shardul Thakur','Ravi Bishnoi','Avesh Khan','Mayank Yadav']}
+];
+function T(k){return TEAMS.filter(function(t){return t.k===k})[0]}
+/* original crest badge: shield in the team colour with its short name */
+function crest(k,s){
+  var t=T(k),dark=['CSK','GT','LSG'].indexOf(k)>-1,tx=dark?'#0a1230':'#ffffff';
+  return '<svg class="crest" width="'+s+'" height="'+Math.round(s*1.16)+'" viewBox="0 0 48 56" aria-hidden="true"><path d="M24 2 L44 9 V28 C44 40 35 49 24 54 C13 49 4 40 4 28 V9 Z" fill="'+t.c+'" stroke="rgba(255,255,255,.85)" stroke-width="2.5"/><path d="M24 7 L39 12.5 V28 C39 37 32 44 24 48 C16 44 9 37 9 28 V12.5 Z" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.5"/><text x="24" y="33" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-size="'+(k.length>3?15:18)+'" fill="'+tx+'">'+k+'</text></svg>';
+}
+
+/* countdown */
+var START=new Date('2027-03-27T00:00:00+05:30').getTime();
+function pad(n){return String(n).padStart(2,'0')}
+function tickCount(){
+  var d=Math.max(0,START-Date.now()),s=Math.floor(d/1000);
+  var v=[Math.floor(s/86400),Math.floor(s%86400/3600),Math.floor(s%3600/60),s%60],l=['Days','Hours','Min','Sec'];
+  document.getElementById('count').innerHTML=v.map(function(x,i){return '<div><b>'+(i?pad(x):x)+'</b><span>'+l[i]+'</span></div>'}).join('');
+}
+tickCount();setInterval(tickCount,1000);
+
+/* points table */
+var pt='<thead><tr><th>#</th><th>Team</th><th class="n">P</th><th class="n">W</th><th class="n">L</th><th class="n">NRR</th><th class="n">Pts</th></tr></thead><tbody>';
+TEAMS.slice().sort(function(a,b){return a.n<b.n?-1:1}).forEach(function(t,i){
+  pt+='<tr><td>'+(i+1)+'</td><td><span class="tcell">'+crest(t.k,24)+'<b style="color:'+t.c+'">'+t.k+'</b> '+t.n+'</span></td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">0.000</td><td class="n"><b>0</b></td></tr>';
+});
+document.getElementById('pt').innerHTML=pt+'</tbody>';
+
+/* teams */
+var grid=document.getElementById('teamGrid'),sq=document.getElementById('squad');
+grid.innerHTML=TEAMS.map(function(t){
+  return '<button type="button" class="card tbtn" style="--c:'+t.c+'" data-k="'+t.k+'" aria-expanded="false">'+crest(t.k,40)+'<strong>'+t.k+'</strong><span>'+t.n+'</span></button>';
+}).join('');
+grid.addEventListener('click',function(e){
+  var b=e.target.closest('.tbtn');if(!b)return;
+  var open=b.getAttribute('aria-expanded')==='true';
+  [].forEach.call(grid.children,function(x){x.setAttribute('aria-expanded','false')});
+  if(open){sq.hidden=true;return}
+  b.setAttribute('aria-expanded','true');
+  var t=T(b.dataset.k);
+  sq.style.setProperty('--c',t.c);
+  sq.innerHTML='<div class="hd">'+crest(t.k,52)+'<h3 style="font-size:28px">'+t.n+'</h3></div><div style="color:var(--muted);margin:2px 0 4px">Home ground: '+VENUE[t.k]+'</div><span class="demo">Sample list of '+t.p.length+' players. Full squad: up to 25.</span><ol>'+t.p.map(function(p){return '<li>'+p+'</li>'}).join('')+'</ol>';
+  sq.hidden=false;
+});
+
+/* demo match: RCB chase 187 against MI */
+var BAT=T('RCB'),BOWL=T('MI'),TARGET=188,S,timer,paused=false;
+function fresh(){
+  S={ovr:[],runs:0,wk:0,balls:0,striker:0,non:1,next:2,done:false,recent:[],log:[],
+     bs:BAT.p.map(function(){return{r:0,b:0,out:false}}),
+     bw:BOWL.p.slice(5).map(function(n){return{n:n,b:0,r:0,w:0}}),cur:0};
+  S.log.push('Toss done. '+BAT.n+' need '+TARGET+' to win.');
+}
+function pick(){
+  var x=Math.random()*100;
+  if(x<28)return'0';if(x<60)return'1';if(x<68)return'2';if(x<69.5)return'3';if(x<82)return'4';if(x<89)return'6';if(x<95)return'W';return'wd';
+}
+function ballStep(){
+  if(S.done)return;
+  var o=pick(),before=S.runs,bw=S.bw[S.cur],st=S.bs[S.striker],txt,over=Math.floor(S.balls/6)+'.'+(S.balls%6+1);
+  if(o==='wd'){S.runs++;bw.r++;S.recent.push('Wd');txt='<b>Wide.</b> 1 extra.'}
+  else{
+    S.balls++;bw.b++;st.b++;
+    if(o==='W'){
+      S.wk++;st.out=true;bw.w++;S.recent.push('W');
+      txt='<b>OUT!</b> '+BAT.p[S.striker]+' falls to '+bw.n+' for '+st.r+'.';
+      if(S.wk<10){S.striker=S.next++}
+    }else{
+      var r=+o;S.runs+=r;st.r+=r;bw.r+=r;S.recent.push(o);
+      txt=(r===4?'<b>FOUR.</b> ':r===6?'<b>SIX!</b> ':'')+BAT.p[S.striker]+' takes '+(r?r+' run'+(r>1?'s':''):'no run')+' off '+bw.n+'.';
+      if(r%2){var t=S.striker;S.striker=S.non;S.non=t}
+    }
+    if(S.balls%6===0&&S.balls<120){var t2=S.striker;S.striker=S.non;S.non=t2;S.cur=(S.cur+1)%S.bw.length;S.recent=[];txt+=' End of over '+(S.balls/6)+'.'}
+  }
+  var oi=Math.floor(Math.max(0,(o==='wd'?S.balls:S.balls-1))/6);S.ovr[oi]=(S.ovr[oi]||0)+(S.runs-before);
+  S.log.unshift(over+'  '+txt);S.log=S.log.slice(0,30);
+  if(S.runs>=TARGET){S.done=true;S.log.unshift('<b>'+BAT.n+' win by '+(10-S.wk)+' wickets!</b>')}
+  else if(S.wk>=10||S.balls>=120){S.done=true;S.log.unshift('<b>'+BOWL.n+' win by '+(TARGET-1-S.runs)+' runs!</b>')}
+  if(S.recent.length>6)S.recent=S.recent.slice(-6);
+  render();
+}
+function ov(b){return Math.floor(b/6)+'.'+b%6}
+function render(){
+  document.getElementById('batName').innerHTML=crest(BAT.k,44)+' '+BAT.k;
+  document.getElementById('runs').textContent=S.runs+'/'+S.wk;
+  document.getElementById('overs').textContent=ov(S.balls)+' ov';
+  var need=TARGET-S.runs,left=120-S.balls;
+  document.getElementById('chase').innerHTML=S.done?'Match finished':('Need <b>'+Math.max(need,0)+'</b> from <b>'+left+'</b> balls · target '+TARGET+' · RRR '+(left?(need/left*6).toFixed(2):'-')+' · CRR '+(S.balls?(S.runs/S.balls*6).toFixed(2):'0.00'));
+  document.getElementById('prog').style.width=Math.min(100,S.runs/TARGET*100)+'%';
+  document.getElementById('balls').innerHTML='<small>This over</small>'+S.recent.map(function(x){return '<span class="ball '+(x==='4'?'f':x==='6'?'s':x==='W'?'w':'')+'">'+x+'</span>'}).join('');
+  var rows=[S.striker,S.non].filter(function(i){return !S.bs[i].out&&i<11});
+  document.getElementById('batters').innerHTML=rows.map(function(i){var b=S.bs[i];
+    return '<tr><td>'+BAT.p[i]+(i===S.striker?' *':'')+'</td><td class="n">'+b.r+'</td><td class="n">'+b.b+'</td><td class="n">'+(b.b?(b.r/b.b*100).toFixed(1):'0.0')+'</td></tr>'}).join('');
+  var w=S.bw[S.cur];
+  document.getElementById('bowler').innerHTML='<tr><td>'+w.n+'</td><td class="n">'+ov(w.b)+'</td><td class="n">'+w.r+'</td><td class="n">'+w.w+'</td><td class="n">'+(w.b?(w.r/w.b*6).toFixed(1):'0.0')+'</td></tr>';
+  document.getElementById('log').innerHTML=S.log.map(function(l){return '<li>'+l+'</li>'}).join('');
+  updateCaps();
+  var live=!S.done&&!paused;
+  document.getElementById('board').classList.toggle('paused',!live);
+  document.getElementById('statusText').textContent=S.done?'Full time':paused?'Paused':'Live';
+}
+function loop(){clearInterval(timer);timer=setInterval(function(){if(!paused)ballStep()},1400)}
+document.getElementById('pause').addEventListener('click',function(){paused=!paused;this.textContent=paused?'Resume':'Pause';render()});
+document.getElementById('restart').addEventListener('click',function(){paused=false;document.getElementById('pause').textContent='Pause';fresh();render();loop()});
+fresh();render();loop();
+
+document.getElementById('vs').innerHTML='DEMO MATCH · '+crest('MI',22)+' Mumbai Indians v '+crest('RCB',22)+' Royal Challengers Bengaluru';
+
+/* venues */
+var VENUE={CSK:'MA Chidambaram Stadium, Chennai',MI:'Wankhede Stadium, Mumbai',RCB:'M Chinnaswamy Stadium, Bengaluru',KKR:'Eden Gardens, Kolkata',DC:'Arun Jaitley Stadium, Delhi',PBKS:'New PCA Stadium, Mullanpur',RR:'Sawai Mansingh Stadium, Jaipur',SRH:'Rajiv Gandhi Stadium, Hyderabad',GT:'Narendra Modi Stadium, Ahmedabad',LSG:'Ekana Stadium, Lucknow'};
+
+/* fixtures (sample home matches until the BCCI schedule is out) */
+var fxSel=document.getElementById('fxTeam');
+fxSel.innerHTML=TEAMS.map(function(t){return '<option value="'+t.k+'"'+(t.k==='RCB'?' selected':'')+'>'+t.n+'</option>'}).join('');
+function renderFix(){
+  var k=fxSel.value;
+  document.getElementById('fxList').innerHTML=TEAMS.filter(function(t){return t.k!==k}).map(function(o){
+    return '<div class="fx"><span class="tba">Date and time to be announced</span><b class="vsrow">'+crest(k,30)+k+' v '+crest(o.k,30)+o.k+'</b><span>'+VENUE[k]+'</span><span>Sample home match</span></div>';
+  }).join('');
+}
+fxSel.addEventListener('change',renderFix);renderFix();
+
+/* cap race from the demo match */
+function updateWP(){
+  var a=document.getElementById('wpA');if(!a)return;
+  var p;
+  if(S.done){p=S.runs>=TARGET?100:0}
+  else{var left=120-S.balls,need=TARGET-S.runs,rrr=need/Math.max(left,1)*6,par=10.2-S.wk*0.55;p=Math.max(3,Math.min(97,100/(1+Math.exp((rrr-par)*0.55))))}
+  a.style.width=p+'%';a.style.background=BAT.c;document.getElementById('wp').style.background=BOWL.c;
+  document.getElementById('wpAt').textContent=BAT.k+' '+Math.round(p)+'%';
+  document.getElementById('wpBt').textContent=BOWL.k+' '+Math.round(100-p)+'%';
+}
+function renderOv(){
+  var box=document.getElementById('ovchart');if(!box)return;
+  var mx=12,i,h='';for(i=0;i<S.ovr.length;i++){if((S.ovr[i]||0)>mx)mx=S.ovr[i]}
+  for(i=0;i<20;i++){var v=S.ovr[i]||0,cur=(i===Math.floor(S.balls/6)&&!S.done);
+    h+='<div class="oc"><span class="ob'+(cur?' cur':'')+'" style="height:calc((100% - 16px) * '+(v/mx).toFixed(3)+')" title="Over '+(i+1)+': '+v+' runs"></span><small>'+((i+1)%5===0||i===0?(i+1):'')+'</small></div>';}
+  box.innerHTML=h;
+}
+function updateCaps(){updateWP();renderOv();
+  var bi=0,i;for(i=1;i<11;i++){if(S.bs[i].r>S.bs[bi].r)bi=i}
+  var wi=0;for(i=1;i<S.bw.length;i++){if(S.bw[i].w>S.bw[wi].w||(S.bw[i].w===S.bw[wi].w&&S.bw[i].r<S.bw[wi].r&&S.bw[i].b>0))wi=i}
+  document.getElementById('capBat').textContent=S.bs[bi].r?BAT.p[bi]:'No runs yet';
+  document.getElementById('capBatN').textContent=S.bs[bi].r+' runs';
+  document.getElementById('capBowl').textContent=S.bw[wi].w?S.bw[wi].n:'No wickets yet';
+  document.getElementById('capBowlN').textContent=S.bw[wi].w+' wkts';
+}
+updateCaps();
+
+/* player search */
+var ps=document.getElementById('psearch'),pr=document.getElementById('presults');
+ps.addEventListener('input',function(){
+  var q=ps.value.trim().toLowerCase();
+  if(q.length<2){pr.hidden=true;return}
+  var hits=[];
+  TEAMS.forEach(function(t){t.p.forEach(function(p){if(p.toLowerCase().indexOf(q)>-1)hits.push('<span>'+p+' · <b style="color:'+t.c+'">'+t.k+'</b></span>')})});
+  pr.innerHTML=hits.length?hits.join(''):'<span>No player found in the sample lists</span>';
+  pr.hidden=false;
+});
+
+/* champions */
+var CH=[[2008,'RR'],[2009,'Deccan Chargers'],[2010,'CSK'],[2011,'CSK'],[2012,'KKR'],[2013,'MI'],[2014,'KKR'],[2015,'MI'],[2016,'SRH'],[2017,'MI'],[2018,'CSK'],[2019,'MI'],[2020,'MI'],[2021,'CSK'],[2022,'GT'],[2023,'CSK'],[2024,'KKR'],[2025,'RCB'],[2026,'RCB']];
+function colorOf(k){var t=T(k);return t?t.c:'#8a8f98'}
+document.getElementById('chTable').innerHTML='<thead><tr><th>Season</th><th>Winner</th></tr></thead><tbody>'+CH.slice().reverse().map(function(r){return '<tr><td>'+r[0]+'</td><td><b style="color:'+colorOf(r[1])+'">'+r[1]+'</b></td></tr>'}).join('')+'</tbody>';
+var cnt={};CH.forEach(function(r){cnt[r[1]]=(cnt[r[1]]||0)+1});
+document.getElementById('chBars').innerHTML='<span class="tag" style="margin-bottom:10px">Titles won</span>'+Object.keys(cnt).sort(function(a,b){return cnt[b]-cnt[a]}).map(function(k){
+  return '<div class="crow"><span>'+k+'</span><i style="--c:'+colorOf(k)+';width:'+(cnt[k]/5*100)+'%"></i><b>'+cnt[k]+'</b></div>';
+}).join('');
+
+/* ticker */
+var TK=['IPL 2027 opens on 27 March','Final on 30 May','10 teams · 74 matches','Defending champions: Royal Challengers Bengaluru','Varanasi may host its first IPL matches','New home and away jerseys planned for season 20','Full schedule to be announced by the BCCI'];
+document.getElementById('track').innerHTML=TK.concat(TK).map(function(x){return '<span>'+x+'</span>'}).join('');
+
+/* Hindi / English */
+var HI={live:'लाइव',points:'पॉइंट्स टेबल',fix:'मैच शेड्यूल',stats:'कैप रेस',teams:'टीमें और खिलाड़ी',champs:'चैंपियन',facts:'सीज़न के तथ्य'};
+var lang='en';
+document.getElementById('lang').addEventListener('click',function(){
+  lang=lang==='en'?'hi':'en';
+  [].forEach.call(document.querySelectorAll('[data-i]'),function(el){
+    if(!el.dataset.en)el.dataset.en=el.textContent;
+    el.textContent=lang==='hi'?HI[el.dataset.i]:el.dataset.en;
+  });
+  this.textContent=lang==='hi'?'English':'हिंदी';
+  document.documentElement.lang=lang;
+});
+
+/* live mode: real scores through the scores function; falls back to the demo when it is not connected */
+var LIVE_URL='/api/scores',LIVE_EVERY=60000;
+function esc(x){return String(x).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function teamByName(n){var r=null;TEAMS.forEach(function(t){if(n&&n.indexOf(t.n)>-1)r=t});return r}
+function isIPL(m){return /indian premier league|\bipl\b/i.test(m.name||'')}
+function isOver(m){return /won by|match tied|no result|abandoned/i.test(m.status||'')}
+function pickMatch(list){
+  var ipl=list.filter(isIPL);
+  var live=ipl.filter(function(m){return !isOver(m)&&(m.score||[]).length});
+  if(live.length)return live[0];
+  var done=ipl.filter(function(m){return (m.score||[]).length});
+  return done.length?done[0]:null;
+}
+function showLive(m){
+  clearInterval(timer);paused=true;
+  var b=document.getElementById('board');b.classList.add('liveapi');
+  ['#balls','.bar','.wpt','#wp','#board .scroll','.ovwrap','#log','.controls'].forEach(function(q){[].forEach.call(document.querySelectorAll(q),function(e){e.classList.add('demoonly')})});
+  var sc=m.score||[],last=sc[sc.length-1],t=last?teamByName(last.inning):null;
+  document.getElementById('batName').innerHTML=t?crest(t.k,44)+' '+t.k:esc(last?last.inning:'');
+  document.getElementById('runs').textContent=last?last.r+'/'+last.w:'-';
+  document.getElementById('overs').textContent=last?last.o+' ov':'';
+  document.getElementById('chase').textContent=m.status||'';
+  var ls=document.getElementById('liveScores');
+  if(!ls){ls=document.createElement('div');ls.id='liveScores';document.getElementById('chase').insertAdjacentElement('afterend',ls)}
+  ls.innerHTML=sc.map(function(x){return '<div class="liveline"><span>'+esc(x.inning)+'</span><b>'+esc(x.r)+'/'+esc(x.w)+' ('+esc(x.o)+' ov)</b></div>'}).join('');
+  document.getElementById('vs').textContent='LIVE · '+(m.name||'');
+  var over=isOver(m);
+  document.getElementById('statusText').textContent=over?'Full time':'Live';
+  b.classList.toggle('paused',over);
+}
+function pollLive(){
+  fetch(LIVE_URL).then(function(r){return r.json()}).then(function(j){
+    if(!j||!j.data)return;
+    var m=pickMatch(j.data);if(m)showLive(m);
+  }).catch(function(){});
+}
+pollLive();setInterval(pollLive,LIVE_EVERY);
+</script>
